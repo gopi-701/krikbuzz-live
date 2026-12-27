@@ -161,7 +161,7 @@ def test_5_predictions_and_leaderboard():
     assert httpx.post(url("/api/matches/demo/predictions"), json={"over": 1, "bucket": "0-5"}).status_code == 401
     balls = httpx.get(url("/api/matches/demo/balls?since=0")).json()["balls"]
     current_over = balls[-1]["over"] if balls else 1
-    future = current_over + 1
+    future = current_over + 5
     r = httpx.post(url("/api/matches/demo/predictions"), headers=h,
                    json={"innings": 1, "over": future, "bucket": "6-10"})
     assert r.status_code == 200, r.text
