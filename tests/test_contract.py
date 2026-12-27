@@ -125,19 +125,27 @@ def test_4_ws_replay_and_50_client_fanout():
             assert got == sorted(set(got)), f"Replay out of order or duplicated: {got}"
             assert got[0] >= max(0, last - 2)
 
-        # 50 concurrent clients all receive the next live ball within 1s of each other.
+        # 50 concurrent clients all receive the same next live ball within 1s of each other.
         current = httpx.get(url("/api/matches/demo/balls?since=0")).json()["balls"][-1]["seq"]
         clients = await asyncio.gather(*[
             websockets.connect(ws_url(f"matchId=demo&since={current}")) for _ in range(50)
         ])
         try:
-            async def next_ball(c):
+            after = httpx.get(url("/api/matches/demo/balls?since=0")).json()["balls"][-1]["seq"]
+            target = after + 1
+
+            async def wait_target(c):
+                prev = current
                 while True:
                     msg = json.loads(await asyncio.wait_for(c.recv(), timeout=15))
-                    if msg["type"] == "ball":
-                        return msg["seq"], time.monotonic()
-            results = await asyncio.gather(*[next_ball(c) for c in clients])
-            times = [t for _, t in results]
+                    if msg["type"] != "ball":
+                        continue
+                    seq = msg["seq"]
+                    assert seq > prev, f"Out-of-order or duplicate ball: {prev} -> {seq}"
+                    prev = seq
+                    if seq == target:
+                        return time.monotonic()
+            times = await asyncio.gather(*[wait_target(c) for c in clients])
             spread = max(times) - min(times)
             assert spread < 1.0, f"50-client fan-out spread {spread:.2f}s >= 1s"
         finally:

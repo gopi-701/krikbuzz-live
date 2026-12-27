@@ -543,20 +543,26 @@ async def init_db():
     last = await balls_col.find({"match_id": "demo"}).sort("seq", -1).limit(1).to_list(length=1)
     if last:
         b = last[0]
-        sim_state["seq"] = b["seq"]
-        sim_state["batsman"] = b.get("batsman", "Striker")
-        sim_state["bowler"] = b.get("bowler", "Fast 1")
-        if b["ball"] == 6:
-            sim_state["current_over"] = b["over"]
-            sim_state["current_ball"] = 0
-        else:
-            sim_state["current_over"] = max(0, b["over"] - 1)
-            sim_state["current_ball"] = b["ball"]
-        all_balls = await balls_col.find({"match_id": "demo"}).to_list(length=None)
-        sim_state["total_runs"] = sum(x.get("runs", 0) for x in all_balls)
-        sim_state["total_wickets"] = sum(1 for x in all_balls if x.get("wickets"))
-        sim_state["over_runs"] = sum(x.get("runs", 0) for x in all_balls if x.get("over") == b["over"])
-        logger.info("Restored simulator state at seq=%s over=%s ball=%s", sim_state["seq"], b["over"], b["ball"])
+        all_balls = await balls_col.find({"match_id": "demo"}).sort("seq", 1).to_list(length=None)
+        innings = b.get("innings", 1)
+        innings_balls = [x for x in all_balls if x.get("innings", 1) == innings]
+        # An over always ends on 6 legal deliveries, so completed overs = len // 6.
+        completed_overs = len(innings_balls) // 6
+        balls_in_over = len(innings_balls) % 6
+        over_runs = sum(x.get("runs", 0) for x in innings_balls[completed_overs * 6:])
+        sim_state.update({
+            "seq": b["seq"],
+            "innings": innings,
+            "current_over": completed_overs,
+            "current_ball": balls_in_over,
+            "over_runs": over_runs,
+            "total_runs": sum(x.get("runs", 0) for x in innings_balls),
+            "total_wickets": sum(1 for x in innings_balls if x.get("wickets")),
+            "batsman": b.get("batsman", "Striker"),
+            "bowler": b.get("bowler", "Fast 1"),
+        })
+        logger.info("Restored simulator state at seq=%s innings=%s over=%s ball=%s",
+                    sim_state["seq"], innings, completed_overs, balls_in_over)
 
 async def simulate_ball():
     """Generate one ball every 2.4-2.9s, store it, broadcast it, loop forever."""
