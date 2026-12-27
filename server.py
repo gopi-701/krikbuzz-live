@@ -165,6 +165,11 @@ def get_user_from_token_optional(credentials: HTTPAuthorizationCredentials = Dep
 async def health():
     return {"status": "ok"}
 
+@app.get("/api/debug/state")
+async def debug_state():
+    """Observability for live simulator state (safe, read-only)."""
+    return {"sim_state": sim_state, "ws_clients": {k: len(v) for k, v in ws_clients.items()}}
+
 @app.post("/api/auth/signup")
 async def signup(user: UserSignup):
     if await users_col.find_one({"email": user.email}):
