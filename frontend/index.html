@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Krikbuzz Live - Cricket Match Centre</title>
+  <style>
+    :root {
+      --primary: #1a1a2e;
+      --secondary: #16213e;
+      --accent: #e94560;
+      --accent-light: #ff6b7a;
+      --success: #45b7d1;
+      --muted: #7d8da1;
+      --bg: #0d0d21;
+      --card: #16213e;
+      --text: #f1f1f1;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      padding: 1rem 1.5rem;
+      border-bottom: 2px solid var(--accent);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .header-content {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .logo {
+      font-size: 1.5rem;
+      font-weight: bold;
+      background: linear-gradient(135deg, var(--accent), #ff006e);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .status-badge {
+      background: var(--accent);
+      color: white;
+      padding: 0.4rem 0.8rem;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+
+    /* Main Content */
+    .main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1.5rem;
+    }
+
+    /* Scoreboard */
+    .scoreboard {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 2rem;
+      margin-bottom: 2rem;
+      border: 1px solid #333;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .scoreboard::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--accent), #ff006e);
+    }
+
+    .score-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .score-text {
+      font-size: 2rem;
+      font-weight: bold;
+    }
+
+    .score-details {
+      display: flex;
+      gap: 2rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .detail {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .detail strong {
+      color: var(--text);
+    }
+
+    /* Live indicator */
+    .live-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      background: rgba(233, 69, 96, 0.1);
+      border-radius: 20px;
+      margin-top: 1rem;
+      font-size: 0.85rem;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* Controls */
+    .controls {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+      border: 1px solid #333;
+    }
+
+    .controls h3 {
+      margin: 0 0 1rem 0;
+      color: var(--accent);
+      font-size: 1rem;
+    }
+
+    /* Prediction form */
+    .prediction-form {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 1rem;
+      align-items: center;
+    }
+
+    .prediction-form select,
+    .prediction-form input {
+      background: var(--primary);
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 0.6rem 0.8rem;
+      color: var(--text);
+      width: 100%;
+    }
+
+    .prediction-form select {
+      appearance: none;
+      background-image: arrow-down;
+    }
+
+    .prediction-form button {
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 0.6rem 1.2rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .prediction-form button:hover {
+      opacity: 0.9;
+    }
+
+    /* Chat */
+    .chat-area {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+      border: 1px solid #333;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .chat-message {
+      margin-bottom: 0.8rem;
+      padding-left: 1rem;
+      border-left: 2px solid;
+    }
+
+    .chat-message.my {
+      border-left-color: var(--accent);
+    }
+
+    .chat-message.other {
+      border-left-color: #45b7d1;
+    }
+
+    .chat-text {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .chat-input {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 0.8rem;
+    }
+
+    .chat-input input {
+      flex: 1;
+      background: var(--primary);
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 0.5rem 0.8rem;
+      color: var(--text);
+    }
+
+    .chat-input button {
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 0 1rem;
+      font-weight: bold;
+    }
+
+    /* Ask the match */
+    .ask-section {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+      border: 1px solid #333;
+    }
+
+    .ask-section h3 {
+      margin: 0 0 1rem 0;
+      color: var(--accent);
+      font-size: 1rem;
+    }
+
+    .ask-input {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 0.8rem;
+    }
+
+    .ask-input input {
+      flex: 1;
+      background: var(--primary);
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 0.5rem 0.8rem;
+      color: var(--text);
+    }
+
+    .ask-input button {
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 0 1rem;
+      font-weight: bold;
+    }
+
+    /* Prediction item */
+    .prediction-item {
+      background: var(--primary);
+      border-radius: 10px;
+      padding: 0.8rem 1rem;
+      margin: 0.3rem 0;
+      font-size: 0.85rem;
+    }
+
+    .prediction-item.my {
+      background: var(--accent);
+      color: white;
+    }
+
+    /* Balls list */
+    .balls-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    .ball-item {
+      background: var(--primary);
+      border-radius 8px;
+      padding: 0.5rem;
+      text-align: center;
+      font-size: 0.75rem;
+      min-height: 40px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .ball-runs {
+      font-weight: bold;
+      color: var(--accent);
+    }
+
+    .ball-wicket {
+      color: var(--accent);
+      font-weight: bold;
+      font-size: 0.7rem;
+      margin-top: 0.2rem;
+    }
+
+    /* Responsive */
+    @media (max-width: 480px) {
+      .header-content {
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+
+      .prediction-form {
+        grid-template-columns: 1fr;
+      }
+
+      .prediction-form button {
+        width: 100%;
+      }
+
+      .controls {
+        padding: 1rem;
+      }
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--success);
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-content">
+      <div class="logo">Krikbuzz Live</div>
+      <span class="status-badge" id="status" role="status" aria-live="polite">Offline</span>
+    </div>
+  </header>
+
+  <div class="main">
+    <div id="error-banner" role="alert" style="display:none; background:#5a1622; color:#fff; padding:0.75rem 1rem; border-radius:10px; margin-bottom:1rem; font-size:0.85rem;"></div>
+
+    <!-- Scoreboard -->
+    <div class="scoreboard" id="scoreboard" aria-live="polite">
+      <div class="score-row">
+        <div class="score-text" id="score">0/0</div>
+        <div class="score-details">
+          <div class="detail">Overs: <span id="overs">0</span></div>
+          <div class="detail">RR: <span id="rr">0.00</span></div>
+          <div class="detail">Wkts: <span id="wickets">0</span></div>
+        </div>
+      </div>
+      <div class="live-indicator">
+        <span class="dot"></span>
+        Live
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls" id="controls">
+      <h3>Match Controls</h3>
+      <div class="prediction-form">
+        <select id="predBucket" aria-label="Runs bucket for next over" disabled>
+          <option value="0-5">0-5 runs</option>
+          <option value="6-10">6-10 runs</option>
+          <option value="11+">11+ runs</option>
+        </select>
+        <button id="btnPredict" disabled>Predict</button>
+      </div>
+    </div>
+
+    <!-- Prediction history -->
+    <div style="background: var(--card); border-radius: 16px; padding: 1rem; margin-bottom: 2rem; border: 1px solid #333;">
+      <h3 style="margin: 0 0 0.5rem 0; color: var(--accent);">Predictions</h3>
+      <div id="predictions" aria-live="polite" style="max-height: 120px; overflow-y: auto; font-size: 0.85rem;">
+        No predictions yet
+      </div>
+    </div>
+
+    <!-- Chat -->
+    <div class="chat-area" id="chat">
+      <div style="color: var(--muted); font-size: 0.85rem; margin-bottom: 0.8rem;">Chat</div>
+      <div id="chat-messages" aria-live="polite">
+        No messages yet
+      </div>
+    </div>
+
+    <div class="chat-input" id="chat-input">
+      <input type="text" id="chat-text" aria-label="Chat message" placeholder="Type a message...">
+      <button id="btnSend">Send</button>
+    </div>
+
+    <!-- Ask the match -->
+    <div class="ask-section" id="ask-section">
+      <h3>Ask the Match</h3>
+      <div class="ask-input" id="ask-input">
+        <input type="text" id="ask-question" aria-label="Question about the match" placeholder="Ask about the match...">
+        <button id="btnAsk">Ask</button>
+      </div>
+      <div id="ask-answer" role="status" aria-live="polite" style="margin-top: 1rem; color: var(--muted); font-size: 0.9rem;"></div>
+    </div>
+
+    <!-- Recent Balls -->
+    <div style="background: var(--card); border-radius: 16px; padding: 1rem; margin-bottom: 2rem; border: 1px solid #333;">
+      <h3 style="margin: 0 0 0.5rem 0; color: var(--accent);">Recent Balls</h3>
+      <div class="balls-list" id="balls-list" aria-live="polite">
+        Loading balls...
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    // Backend URL comes from config.js (localhost for local dev, Render URL when hosted)
+    const BACKEND = (window.KRIKBUZZ_CONFIG && window.KRIKBUZZ_CONFIG.backendUrl)
+      || (location.protocol === 'file:' ? 'http://localhost:8080' : location.origin);
+    const API_BASE = BACKEND.replace(/\/$/, '');
+    const WS_BASE = API_BASE.replace(/^http/, 'ws');
+
+    // DOM Elements
+    const scoreEl = document.getElementById('score');
+    const oversEl = document.getElementById('overs');
+    const rrEl = document.getElementById('rr');
+    const wicketsEl = document.getElementById('wickets');
+    const statusEl = document.getElementById('status');
+    const controlsEl = document.getElementById('controls');
+    const btnPredict = document.getElementById('btnPredict');
+    const predBucket = document.getElementById('predBucket');
+    const predictionsEl = document.getElementById('predictions');
+    const chatEl = document.getElementById('chat');
+    const chatMessagesEl = document.getElementById('chat-messages');
+    const chatInputEl = document.getElementById('chat-text');
+    const btnSendChat = document.getElementById('btnSend');
+    const askSection = document.getElementById('ask-section');
+    const askInputEl = document.getElementById('ask-question');
+    const btnAskEl = document.getElementById('btnAsk');
+    const askAnswerEl = document.getElementById('ask-answer');
+    const ballsListEl = document.getElementById('balls-list');
+    const errorEl = document.getElementById('error-banner');
+
+    function showError(msg) {
+      errorEl.textContent = msg;
+      errorEl.style.display = 'block';
+    }
+    function clearError() {
+      errorEl.textContent = '';
+      errorEl.style.display = 'none';
+    }
+
+    // WebSocket
+    let ws = null;
+    let userToken = null;
+
+    // Store token after login
+    function setToken(token) {
+      userToken = token;
+      localStorage.setItem('token', token);
+      btnPredict.disabled = false;
+      predBucket.disabled = false;
+      btnSendChat.disabled = false;
+      btnAskEl.disabled = false;
+    }
+
+    // Get token from login or localStorage
+    function getToken() {
+      const stored = localStorage.getItem('token');
+      if (stored) userToken = stored;
+      return userToken;
+    }
+
+    // Check if server is running
+    let appInitialized = false;
+    async function checkServer() {
+      try {
+        const res = await fetch(`${API_BASE}/api/health`);
+        if (res.ok) {
+          statusEl.textContent = 'Online';
+          statusEl.style.color = '#45b7d1';
+          clearError();
+          if (!appInitialized) {
+            appInitialized = true;
+            initApp();
+          }
+        } else {
+          statusEl.textContent = 'Offline';
+          statusEl.style.color = 'var(--accent)';
+          showError('Backend returned HTTP ' + res.status + '. Please try again shortly.');
+          setTimeout(checkServer, 5000);
+        }
+      } catch (e) {
+        statusEl.textContent = 'Offline';
+        statusEl.style.color = 'var(--accent)';
+        showError('Cannot reach backend at ' + API_BASE + '. Check your connection.');
+        setTimeout(checkServer, 5000);
+      }
+    }
+
+    // Initialize App
+    async function initApp() {
+      // Login first to get a fresh token for protected routes
+      await loginDemo();
+      // Fetch initial match data and chat, then connect live WebSocket from last seq
+      await fetchMatches();
+      await fetchChat();
+      connectWS();
+    }
+
+    // Login with demo credentials
+    async function loginDemo() {
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/login`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ email: 'test@example.com', password: 'password123' })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setToken(data.token);
+        } else {
+          showError('Demo login failed (HTTP ' + res.status + ').');
+        }
+      } catch (e) {
+        console.error('Login error', e);
+        showError('Login failed: network error.');
+      }
+    }
+
+    // Fetch match data
+    async function fetchMatches() {
+      try {
+        const res = await fetch(`${API_BASE}/api/matches`);
+        if (res.ok) {
+          await res.json();
+          // For demo, use the demo match
+          await loadMatchData('demo');
+        }
+      } catch (e) {
+        console.error('Failed to fetch matches', e);
+      }
+    }
+
+    // Load match data by ID
+    async function loadMatchData(matchId) {
+      // Get balls
+      try {
+        const res = await fetch(`${API_BASE}/api/matches/${matchId}/balls?since=0`);
+        if (res.ok) {
+          const data = await res.json();
+          renderBalls(data.balls);
+        }
+      } catch (e) {
+        console.error('Failed to fetch balls', e);
+      }
+
+      // Get leaderboard
+      try {
+        const res = await fetch(`${API_BASE}/api/matches/${matchId}/leaderboard`);
+        if (res.ok) {
+          const data = await res.json();
+          predictionsEl.textContent = `${data.predictions} predictions · ${(data.leaderboard || []).slice(0, 3).map(([e, s]) => `${e.split('@')[0]}: ${s}pts`).join(', ') || 'no scores yet'}`;
+        }
+      } catch (e) {
+        console.error('Failed to fetch leaderboard', e);
+      }
+    }
+
+    async function fetchChat() {
+      try {
+        const res = await fetch(`${API_BASE}/api/matches/demo/chat?limit=10`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.messages && data.messages.length) {
+            chatMessagesEl.innerHTML = '';
+            for (const msg of data.messages) appendChat(msg);
+          }
+        }
+      } catch (e) {
+        console.error('Failed to fetch chat', e);
+      }
+    }
+
+    function appendChat(msg) {
+      if (chatMessagesEl.textContent.trim() === 'No messages yet') chatMessagesEl.innerHTML = '';
+      const div = document.createElement('div');
+      div.className = 'chat-message';
+      div.textContent = `${(msg.email || 'fan').split('@')[0]}: ${msg.text}`;
+      chatMessagesEl.insertBefore(div, chatMessagesEl.firstChild);
+      while (chatMessagesEl.children.length > 10) {
+        chatMessagesEl.removeChild(chatMessagesEl.lastChild);
+      }
+    }
+
+    // Match state (cumulative, derived from sequenced balls)
+    let lastSeq = 0;
+    let totalRuns = 0;
+    let totalWickets = 0;
+    let deliveries = 0;
+    let lastOver = 1;
+    let lastBallInOver = 0;
+    let lastInnings = 1;
+
+    function updateScoreboard() {
+      scoreEl.textContent = `${totalRuns}/${totalWickets}`;
+      oversEl.textContent = `${lastOver}.${lastBallInOver}`;
+      rrEl.textContent = deliveries > 0 ? ((totalRuns * 6) / deliveries).toFixed(2) : '0.00';
+      wicketsEl.textContent = totalWickets;
+    }
+
+    function appendBallItem(ball) {
+      const ballItem = document.createElement('div');
+      ballItem.className = `ball-item ${ball.wickets ? 'my' : ''}`;
+      if (ball.seq) ballItem.dataset.seq = ball.seq;
+      ballItem.title = ball.commentary || '';
+      ballItem.innerHTML = `
+        <span class="ball-runs">${ball.runs}r</span>
+        ${ball.wickets ? `<span class="ball-wicket">W</span>` : ''}
+      `;
+      ballsListEl.insertBefore(ballItem, ballsListEl.firstChild);
+      while (ballsListEl.children.length > 12) {
+        ballsListEl.removeChild(ballsListEl.lastChild);
+      }
+    }
+
+    // Render balls (initial load)
+    function renderBalls(balls) {
+      if (!balls || balls.length === 0) {
+        ballsListEl.innerHTML = 'No balls yet';
+        updateScoreboard();
+        return;
+      }
+
+      ballsListEl.innerHTML = '';
+      for (const ball of balls) {
+        if (ball.seq <= lastSeq) continue;
+        lastSeq = ball.seq;
+        totalRuns += ball.runs || 0;
+        totalWickets += ball.wickets ? 1 : 0;
+        deliveries += 1;
+        lastOver = ball.over;
+        lastBallInOver = ball.ball;
+        if (ball.innings) lastInnings = ball.innings;
+        appendBallItem(ball);
+      }
+      updateScoreboard();
+    }
+
+    // Connect WebSocket (token optional; since=lastSeq replays missed balls in order)
+    function connectWS() {
+      if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
+      const matchId = 'demo';
+      const token = getToken() || '';
+      const url = `${WS_BASE}/ws?matchId=${matchId}&since=${lastSeq}${token ? `&token=${encodeURIComponent(token)}` : ''}`;
+      try {
+        ws = new WebSocket(url);
+
+        ws.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            if (data.type === 'ball') handleBall(data);
+            else if (data.type === 'chat') appendChat(data);
+            else if (data.type === 'commentary') {
+              const item = ballsListEl.querySelector(`[data-seq="${data.seq}"]`);
+              if (item) item.title = data.commentary;
+            }
+          } catch (e) {
+            console.error('Bad WS message', e);
+          }
+        };
+
+        ws.onclose = () => {
+          setTimeout(connectWS, 3000); // Reconnect from lastSeq
+        };
+
+        ws.onerror = () => {
+          // Keep status badge as 'Online'; WS will reconnect automatically
+        };
+      } catch (e) {
+        console.error('WS connection failed', e);
+        setTimeout(connectWS, 3000);
+      }
+    }
+
+    // Handle incoming ball
+    function handleBall(ball) {
+      if (ball.seq && ball.seq <= lastSeq) return; // ignore duplicates / out-of-order
+      if (ball.seq) lastSeq = ball.seq;
+      totalRuns += ball.runs || 0;
+      totalWickets += ball.wickets ? 1 : 0;
+      deliveries += 1;
+      lastOver = ball.over;
+      lastBallInOver = ball.ball;
+      if (ball.innings) lastInnings = ball.innings;
+      updateScoreboard();
+      appendBallItem(ball);
+    }
+
+    // Predict
+    async function placePrediction() {
+      const bucket = predBucket.value;
+      if (!bucket) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/matches/demo/predictions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${getToken()}`
+          },
+          body: JSON.stringify({ innings: lastInnings, over: Math.max(1, lastOver + 1), bucket })
+        });
+
+        if (res.ok) {
+          clearError();
+          const data = await res.json();
+          const predItem = document.createElement('div');
+          predItem.className = 'prediction-item my';
+          predItem.textContent = `Over ${data.over}: ${data.bucket}`;
+          if (predictionsEl.textContent.includes('predictions')) predictionsEl.innerHTML = '';
+          predictionsEl.insertBefore(predItem, predictionsEl.firstChild);
+          predBucket.value = '0-5';
+        } else {
+          const err = await res.json().catch(() => ({}));
+          showError('Prediction failed: ' + (err.detail || res.status));
+        }
+      } catch (e) {
+        console.error('Prediction error', e);
+        showError('Prediction failed: network error');
+      }
+    }
+
+    // Send chat
+    async function sendChatMsg() {
+      const text = chatInputEl.value.trim();
+      if (!text) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/matches/demo/chat`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${getToken()}`
+          },
+          body: JSON.stringify({ text })
+        });
+
+        if (res.status === 429) {
+          showError('Rate limit exceeded: 5 messages per 10 seconds');
+          return;
+        }
+
+        if (res.status === 422) {
+          showError('Message blocked by moderator');
+          return;
+        }
+
+        if (res.ok) {
+          clearError();
+          const data = await res.json();
+          appendChat(data);
+        } else {
+          const err = await res.json().catch(() => ({}));
+          showError('Chat failed: ' + (err.detail || res.status));
+        }
+      } catch (e) {
+        console.error('Chat error', e);
+        showError('Chat failed: network error');
+      }
+
+      chatInputEl.value = '';
+    }
+
+    // Ask the match
+    async function askMatch() {
+      const question = askInputEl.value.trim();
+      if (!question) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/matches/demo/ask`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${getToken()}`
+          },
+          body: JSON.stringify({ question })
+        });
+
+        if (res.ok) {
+          clearError();
+          const data = await res.json();
+          askAnswerEl.textContent = data.answer;
+        } else {
+          const err = await res.json().catch(() => ({}));
+          showError('Ask failed: ' + (err.detail || res.status));
+        }
+      } catch (e) {
+        console.error('Ask error', e);
+        showError('Ask failed: network error');
+      }
+
+      askInputEl.value = '';
+    }
+
+    // Event Listeners
+    btnPredict.addEventListener('click', placePrediction);
+    btnSendChat.addEventListener('click', sendChatMsg);
+    btnAskEl.addEventListener('click', askMatch);
+
+    // Allow Enter key in chat
+    chatInputEl.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') sendChatMsg();
+    });
+
+    askInputEl.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') askMatch();
+    });
+
+    // Start
+    checkServer();
+  </script>
+</body>
+</html>
