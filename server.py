@@ -204,16 +204,24 @@ class WSClient:
         self.match_id = match_id
         self.since = since
         self.user_email = user_email
+        self.lock = asyncio.Lock()
+        self.last_ball_seq = since
 
 ws_clients: dict[str, list[WSClient]] = defaultdict(list)
 
 async def broadcast(match_id: str, payload: dict):
-    """Fan out one message to every connected fan of this match."""
+    """Fan out one message to every connected fan of this match, in seq order."""
     for c in list(ws_clients.get(match_id, [])):
-        try:
-            await c.ws.send_json(payload)
-        except Exception:
-            pass
+        async with c.lock:
+            try:
+                if payload.get("type") == "ball":
+                    seq = payload.get("seq", 0)
+                    if seq <= c.last_ball_seq:
+                        continue
+                    c.last_ball_seq = seq
+                await c.ws.send_json(payload)
+            except Exception:
+                pass
     if REDIS_AVAILABLE and redis_client:
         try:
             await redis_client.publish(
@@ -246,22 +254,28 @@ async def ws_endpoint(ws: WebSocket):
     ws_clients[match_id].append(client)
 
     try:
-        # Replay every missed ball in strictly increasing seq order BEFORE live ones.
-        missed = await balls_col.find(
-            {"match_id": match_id, "seq": {"$gt": since}}
-        ).sort("seq", 1).to_list(length=None)
-        for b in missed:
-            await ws.send_json({
-                "type": "ball",
-                "seq": b["seq"],
-                "over": b["over"],
-                "ball": b["ball"],
-                "runs": b["runs"],
-                "wickets": b["wickets"],
-                "batsman": b["batsman"],
-                "bowler": b["bowler"],
-                "commentary": b.get("commentary", ""),
-            })
+        # Hold the client's send lock for the entire replay so live broadcasts
+        # cannot overtake missed balls. last_ball_seq also prevents duplicates
+        # if a ball is generated while the replay query is running.
+        async with client.lock:
+            missed = await balls_col.find(
+                {"match_id": match_id, "seq": {"$gt": since}}
+            ).sort("seq", 1).to_list(length=None)
+            for b in missed:
+                if b["seq"] <= client.last_ball_seq:
+                    continue
+                client.last_ball_seq = b["seq"]
+                await ws.send_json({
+                    "type": "ball",
+                    "seq": b["seq"],
+                    "over": b["over"],
+                    "ball": b["ball"],
+                    "runs": b["runs"],
+                    "wickets": b["wickets"],
+                    "batsman": b["batsman"],
+                    "bowler": b["bowler"],
+                    "commentary": b.get("commentary", ""),
+                })
 
         while True:
             await ws.receive_text()
@@ -370,16 +384,16 @@ async def llm_chat(system: str, user: str, max_tokens: int = 120, timeout: float
 BANNED_WORDS = ["shit", "fuck", "bitch", "asshole", "damn", "hell", "idiot", "stupid"]
 
 async def is_abusive(text: str) -> bool:
+    t = text.lower()
+    if any(word in t for word in BANNED_WORDS):
+        return True
     verdict = await llm_chat(
         "You are a cricket chat moderator. Reply with exactly YES if the message is abuse, harassment or hate speech, otherwise NO.",
         text,
         max_tokens=4,
-        timeout=2.0,
+        timeout=1.5,
     )
-    if verdict is not None:
-        return verdict.upper().startswith("YES")
-    t = text.lower()
-    return any(word in t for word in BANNED_WORDS)
+    return verdict is not None and verdict.upper().startswith("YES")
 
 def template_commentary(ball: dict) -> str:
     runs = ball["runs"]
