@@ -25,14 +25,21 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, EmailStr, Field
 
+# Redis pub/sub is strictly opt-in: only used when REDIS_HOST is set.
+REDIS_HOST = os.getenv("REDIS_HOST")
 try:
-    import redis.asyncio as redis_async
-    REDIS_AVAILABLE = True
-    redis_client = redis_async.Redis(
-        host=os.getenv("REDIS_HOST", "localhost"),
-        port=int(os.getenv("REDIS_PORT", 6379)),
-        decode_responses=True,
-    )
+    if REDIS_HOST:
+        import redis.asyncio as redis_async
+        REDIS_AVAILABLE = True
+        redis_client = redis_async.Redis(
+            host=REDIS_HOST,
+            port=int(os.getenv("REDIS_PORT", 6379)),
+            decode_responses=True,
+            socket_connect_timeout=0.3,
+        )
+    else:
+        REDIS_AVAILABLE = False
+        redis_client = None
 except Exception:
     REDIS_AVAILABLE = False
     redis_client = None
@@ -224,10 +231,10 @@ async def broadcast(match_id: str, payload: dict):
                 pass
     if REDIS_AVAILABLE and redis_client:
         try:
-            await redis_client.publish(
+            await asyncio.wait_for(redis_client.publish(
                 f"krikbuzz:match:{match_id}",
                 json.dumps({"match_id": match_id, "payload": payload}, default=str),
-            )
+            ), timeout=0.3)
         except Exception:
             pass
 
