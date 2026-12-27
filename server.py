@@ -385,22 +385,30 @@ BANNED_WORDS = ["shit", "fuck", "bitch", "asshole", "damn", "hell", "idiot", "st
 
 moderation_cache: dict[str, bool] = {}
 
-async def is_abusive(text: str) -> bool:
+def is_obviously_abusive(text: str) -> bool:
     t = text.lower().strip()
-    if any(word in t for word in BANNED_WORDS):
-        return True
+    return any(word in t for word in BANNED_WORDS)
+
+async def ai_moderate_background(doc: dict, match_id: str):
+    """Non-blocking AI moderation: withdraw messages the LLM flags as abuse."""
+    t = doc["text"].lower().strip()
     if t in moderation_cache:
-        return moderation_cache[t]
-    verdict = await llm_chat(
-        "You are a cricket chat moderator. Reply with exactly YES if the message is abuse, harassment or hate speech, otherwise NO.",
-        text,
-        max_tokens=4,
-        timeout=0.8,
-    )
-    result = verdict is not None and verdict.upper().startswith("YES")
-    if len(moderation_cache) < 200:
-        moderation_cache[t] = result
-    return result
+        abusive = moderation_cache[t]
+    else:
+        verdict = await llm_chat(
+            "You are a cricket chat moderator. Reply with exactly YES if the message is abuse, harassment or hate speech, otherwise NO.",
+            doc["text"],
+            max_tokens=4,
+            timeout=2.0,
+        )
+        if verdict is None:
+            return
+        abusive = verdict.upper().startswith("YES")
+        if len(moderation_cache) < 200:
+            moderation_cache[t] = abusive
+    if abusive:
+        await chat_col.delete_one({"_id": doc["_id"]})
+        await broadcast(match_id, {"type": "chat_deleted", "message_id": str(doc["_id"])})
 
 def template_commentary(ball: dict) -> str:
     runs = ball["runs"]
@@ -681,7 +689,7 @@ chat_rate_limit: dict[str, list[float]] = defaultdict(list)
 @app.post("/api/matches/{match_id}/chat")
 async def send_chat(match_id: str, chat: ChatRequest, user: dict = Depends(get_current_user)):
     email = user["sub"]
-    if await is_abusive(chat.text):
+    if is_obviously_abusive(chat.text):
         raise HTTPException(status_code=422, detail="Message blocked by moderator")
 
     now = time.time()
@@ -699,9 +707,12 @@ async def send_chat(match_id: str, chat: ChatRequest, user: dict = Depends(get_c
     }
     await chat_col.insert_one(doc)
     await broadcast(match_id, {
-        "type": "chat", "email": email, "text": chat.text,
+        "type": "chat", "message_id": str(doc["_id"]),
+        "email": email, "text": chat.text,
         "created_at": doc["created_at"].isoformat(),
     })
+    if GROQ_API_KEY:
+        asyncio.create_task(ai_moderate_background(doc, match_id))
     return {"status": "sent", "text": chat.text}
 
 @app.get("/api/matches/{match_id}/chat")

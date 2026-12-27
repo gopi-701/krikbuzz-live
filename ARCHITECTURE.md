@@ -26,7 +26,7 @@
 1. `simulate_ball()` runs every 2.4–2.9s: generates one delivery, writes a `balls` document with a strictly increasing `seq`, broadcasts a JSON `{"type":"ball","seq":...}` message to every connected fan, then schedules the next ball.
 2. On over completion (6 legal deliveries), `score_predictions()` scores that over's predictions (10 exact bucket, 3 adjacent bucket) once and marks them `scored: true`.
 3. `GET /api/matches/:id/balls?since=N` returns every ball with `seq > N`, sorted ascending.
-4. `POST /api/matches/:id/chat` rate-limits (5/10s), moderates (422 on abuse), stores the message, and broadcasts `{"type":"chat", ...}`.
+4. `POST /api/matches/:id/chat` rate-limits (5/10s), blocks obvious abuse immediately (422), stores the message, broadcasts `{"type":"chat", ...}`, and runs optional Groq AI moderation in a background task that withdraws subtle abuse (`chat_deleted`) so chat stays fast and non-blocking.
 
 ## Walkthrough questions
 

@@ -623,6 +623,7 @@
       if (chatMessagesEl.textContent.trim() === 'No messages yet') chatMessagesEl.innerHTML = '';
       const div = document.createElement('div');
       div.className = 'chat-message';
+      if (msg.message_id) div.dataset.id = msg.message_id;
       div.textContent = `${(msg.email || 'fan').split('@')[0]}: ${msg.text}`;
       chatMessagesEl.insertBefore(div, chatMessagesEl.firstChild);
       while (chatMessagesEl.children.length > 10) {
@@ -698,6 +699,10 @@
             const data = JSON.parse(event.data);
             if (data.type === 'ball') handleBall(data);
             else if (data.type === 'chat') appendChat(data);
+            else if (data.type === 'chat_deleted') {
+              const el = chatMessagesEl.querySelector(`[data-id="${data.message_id}"]`);
+              if (el) el.remove();
+            }
             else if (data.type === 'commentary') {
               const item = ballsListEl.querySelector(`[data-seq="${data.seq}"]`);
               if (item) item.title = data.commentary;
