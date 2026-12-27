@@ -159,18 +159,18 @@ def test_5_predictions_and_leaderboard():
     assert reg.status_code == 200
     h = {"Authorization": f"Bearer {reg.json()['token']}"}
     assert httpx.post(url("/api/matches/demo/predictions"), json={"over": 1, "bucket": "0-5"}).status_code == 401
-    balls = httpx.get(url("/api/matches/demo/balls?since=0")).json()["balls"]
-    current_over = balls[-1]["over"] if balls else 1
-    future = current_over + 5
+    state = httpx.get(url("/api/debug/state")).json()["sim_state"]
+    innings = state["innings"]
+    future = state["current_over"] + 5
     r = httpx.post(url("/api/matches/demo/predictions"), headers=h,
-                   json={"innings": 1, "over": future, "bucket": "6-10"})
+                   json={"innings": innings, "over": future, "bucket": "6-10"})
     assert r.status_code == 200, r.text
     dup = httpx.post(url("/api/matches/demo/predictions"), headers=h,
-                     json={"innings": 1, "over": future, "bucket": "6-10"})
+                     json={"innings": innings, "over": future, "bucket": "6-10"})
     assert dup.status_code == 400
-    locked = httpx.post(url("/api/matches/demo/predictions"), headers=h,
-                        json={"innings": 1, "over": 1, "bucket": "0-5"})
-    if current_over > 1:
+    if state["current_over"] >= 1:
+        locked = httpx.post(url("/api/matches/demo/predictions"), headers=h,
+                            json={"innings": innings, "over": state["current_over"], "bucket": "0-5"})
         assert locked.status_code == 409
     lb = httpx.get(url("/api/matches/demo/leaderboard"))
     assert lb.status_code == 200
