@@ -71,7 +71,14 @@ async def lifespan(app: FastAPI):
     finally:
         simulator.cancel()
 
-app = FastAPI(title="Krikbuzz Live API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="Krikbuzz Live API", version="1.3.0", lifespan=lifespan)
+
+@app.middleware("http")
+async def version_header(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Krikbuzz-Version"] = "1.3.0"
+    return response
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
@@ -218,6 +225,7 @@ ws_clients: dict[str, list[WSClient]] = defaultdict(list)
 
 async def broadcast(match_id: str, payload: dict):
     """Fan out one message to every connected fan of this match, in seq order."""
+    dead = []
     for c in list(ws_clients.get(match_id, [])):
         async with c.lock:
             try:
@@ -226,9 +234,11 @@ async def broadcast(match_id: str, payload: dict):
                     if seq <= c.last_ball_seq:
                         continue
                     c.last_ball_seq = seq
-                await c.ws.send_json(payload)
+                await asyncio.wait_for(c.ws.send_json(payload), timeout=0.3)
             except Exception:
-                pass
+                dead.append(c)
+    if dead:
+        ws_clients[match_id] = [c for c in ws_clients[match_id] if c not in dead]
     if REDIS_AVAILABLE and redis_client:
         try:
             await asyncio.wait_for(redis_client.publish(
@@ -272,7 +282,7 @@ async def ws_endpoint(ws: WebSocket):
                 if b["seq"] <= client.last_ball_seq:
                     continue
                 client.last_ball_seq = b["seq"]
-                await ws.send_json({
+                await asyncio.wait_for(ws.send_json({
                     "type": "ball",
                     "seq": b["seq"],
                     "over": b["over"],
@@ -282,7 +292,7 @@ async def ws_endpoint(ws: WebSocket):
                     "batsman": b["batsman"],
                     "bowler": b["bowler"],
                     "commentary": b.get("commentary", ""),
-                })
+                }), timeout=0.5)
 
         while True:
             await ws.receive_text()
@@ -616,7 +626,7 @@ async def simulate_ball():
     }
     ball_doc["commentary"] = template_commentary(ball_doc)
     try:
-        await balls_col.insert_one(ball_doc)
+        await asyncio.wait_for(balls_col.insert_one(ball_doc), timeout=3.0)
     except Exception as e:
         logger.error("Failed to insert ball seq=%s: %s", seq, e)
         s["seq"] -= 1
