@@ -39,7 +39,7 @@ The client tracks `lastSeq` (the highest `seq` it has applied). On disconnect it
 - All numbers are computed deterministically from stored `balls` documents in `compute_facts()` (runs, wickets, legal balls, overs, run rate, top scorer, leading wicket-taker).
 - `Ask the match` first classifies the question. Unknown intents are refused immediately with `"I don't have that information from the match data."`
 - For known intents, the LLM receives only that JSON facts object and an instruction never to invent numbers. Its answer is accepted **only if every number in the deterministic grounded answer appears in the LLM answer**; otherwise the deterministic answer is returned.
-- Per-ball commentary is generated immediately from the ball fields (never blocking the live feed); optional LLM enrichment runs in a background task with a 3s timeout and updates/broadcasts a separate `commentary` message.
+- Per-ball commentary is generated immediately from the ball fields (never blocking the live feed); optional LLM enrichment runs in a thread-backed background task on ~1 in 500 balls (respecting Groq's ~100 req/day free quota) with a 3s timeout and updates/broadcasts a separate `commentary` message.
 
 ### What breaks first at 100,000 fans?
 

@@ -359,13 +359,11 @@ def grounded_answer(question: str, facts: dict) -> str:
         return f"{facts['overs']} overs bowled"
     return REFUSAL
 
-async def llm_chat(system: str, user: str, max_tokens: int = 120, timeout: float = 3.0) -> str | None:
-    """Optional Groq call; returns None on missing key / timeout / error."""
-    if not GROQ_API_KEY:
-        return None
+def _sync_llm_chat(system: str, user: str, max_tokens: int, timeout: float) -> str | None:
+    """Sync HTTP in a worker thread so DNS/TLS never blocks the WS event loop."""
     try:
-        async with httpx.AsyncClient(timeout=timeout) as http:
-            res = await http.post(
+        with httpx.Client(timeout=timeout) as http:
+            res = http.post(
                 GROQ_URL,
                 headers={"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"},
                 json={
@@ -380,6 +378,12 @@ async def llm_chat(system: str, user: str, max_tokens: int = 120, timeout: float
             return res.json()["choices"][0]["message"]["content"].strip()
     except Exception:
         return None
+
+async def llm_chat(system: str, user: str, max_tokens: int = 120, timeout: float = 3.0) -> str | None:
+    """Optional Groq call; returns None on missing key / timeout / error."""
+    if not GROQ_API_KEY:
+        return None
+    return await asyncio.to_thread(_sync_llm_chat, system, user, max_tokens, timeout)
 
 BANNED_WORDS = ["shit", "fuck", "bitch", "asshole", "damn", "hell", "idiot", "stupid"]
 
@@ -618,7 +622,9 @@ async def simulate_ball():
         "commentary": ball_doc["commentary"],
     }
     await broadcast(s["match_id"], broadcast_msg)
-    if GROQ_API_KEY:
+    # Groq free tier allows ~100 req/day; enrich ~1 in 500 balls (~58/day)
+    # asynchronously so the live feed is never blocked and quota is respected.
+    if GROQ_API_KEY and seq % 500 == 0:
         asyncio.create_task(ai_enrich_commentary(broadcast_msg))
 
     if ball_num == 6:
