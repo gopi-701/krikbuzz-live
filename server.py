@@ -383,17 +383,24 @@ async def llm_chat(system: str, user: str, max_tokens: int = 120, timeout: float
 
 BANNED_WORDS = ["shit", "fuck", "bitch", "asshole", "damn", "hell", "idiot", "stupid"]
 
+moderation_cache: dict[str, bool] = {}
+
 async def is_abusive(text: str) -> bool:
-    t = text.lower()
+    t = text.lower().strip()
     if any(word in t for word in BANNED_WORDS):
         return True
+    if t in moderation_cache:
+        return moderation_cache[t]
     verdict = await llm_chat(
         "You are a cricket chat moderator. Reply with exactly YES if the message is abuse, harassment or hate speech, otherwise NO.",
         text,
         max_tokens=4,
-        timeout=1.5,
+        timeout=0.8,
     )
-    return verdict is not None and verdict.upper().startswith("YES")
+    result = verdict is not None and verdict.upper().startswith("YES")
+    if len(moderation_cache) < 200:
+        moderation_cache[t] = result
+    return result
 
 def template_commentary(ball: dict) -> str:
     runs = ball["runs"]
